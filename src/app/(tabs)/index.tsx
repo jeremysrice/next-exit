@@ -1,4 +1,5 @@
-import { useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -27,6 +28,8 @@ const SEED_STOPS: Stop[] = [
   { id: "2", name: "Exit 57 – Cracker Barrel", saved: false },
   { id: "3", name: "Exit 63 – Buc-ee's", saved: false },
 ];
+
+const STORAGE_KEY = "stops";
 
 const SWIPE_THRESHOLD = 120;
 
@@ -82,6 +85,35 @@ function StopCard({
 export default function NearbyScreen() {
   const [stops, setStops] = useState<Stop[]>(SEED_STOPS);
   const [newStop, setNewStop] = useState("");
+  // Stays false until the saved stops have been read, so the seed stops
+  // never overwrite saved data before it loads.
+  const hasLoaded = useRef(false);
+
+  // On mount: load saved stops, if any.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((json) => {
+        if (cancelled || json === null) return;
+        const saved: unknown = JSON.parse(json);
+        if (Array.isArray(saved)) setStops(saved as Stop[]);
+      })
+      .catch((error) => console.warn("Couldn't load saved stops", error))
+      .finally(() => {
+        hasLoaded.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Whenever stops change: save them.
+  useEffect(() => {
+    if (!hasLoaded.current) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stops)).catch((error) =>
+      console.warn("Couldn't save stops", error),
+    );
+  }, [stops]);
 
   const trimmed = newStop.trim();
 
