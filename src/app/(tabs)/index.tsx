@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -108,6 +109,8 @@ export default function NearbyScreen() {
   const hasLoaded = useRef(false);
   // Message for the error banner; null hides it.
   const [storageError, setStorageError] = useState<string | null>(null);
+  // True until the saved stops have been read (or the read has failed).
+  const [isLoading, setIsLoading] = useState(true);
 
   // On mount: load saved stops, if any.
   useEffect(() => {
@@ -123,6 +126,7 @@ export default function NearbyScreen() {
         if (!cancelled) setStorageError("Couldn't load your saved stops.");
       } finally {
         hasLoaded.current = true;
+        if (!cancelled) setIsLoading(false);
       }
     }
     load();
@@ -161,6 +165,14 @@ export default function NearbyScreen() {
       current.map((stop) =>
         stop.id === id ? { ...stop, saved: !stop.saved } : stop,
       ),
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={[styles.container, styles.loading]}>
+        <ActivityIndicator />
+      </SafeAreaView>
     );
   }
 
@@ -237,6 +249,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#121212",
     paddingHorizontal: 20,
+  },
+  loading: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   errorBanner: {
     flexDirection: "row",
