@@ -3,6 +3,8 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -150,40 +152,45 @@ export default function NearbyScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.form}>
-        <TextInput
-          style={styles.input}
-          value={newStop}
-          onChangeText={setNewStop}
-          onSubmitEditing={addStop}
-          placeholder="New stop name"
-          placeholderTextColor="#8A8A8A"
-          returnKeyType="done"
-          accessibilityLabel="New stop name"
-        />
-        <Pressable
-          onPress={addStop}
-          disabled={!trimmed}
-          style={[styles.addButton, !trimmed && styles.addButtonDisabled]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !trimmed }}
-        >
-          <Text style={styles.addButtonText}>Add</Text>
-        </Pressable>
-      </View>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1 }}
+    >
+      <SafeAreaView style={styles.container}>
+        <View style={styles.form}>
+          <TextInput
+            style={styles.input}
+            value={newStop}
+            onChangeText={setNewStop}
+            onSubmitEditing={addStop}
+            placeholder="New stop name"
+            placeholderTextColor="#8A8A8A"
+            returnKeyType="done"
+            accessibilityLabel="New stop name"
+          />
+          <Pressable
+            onPress={addStop}
+            disabled={!trimmed}
+            style={[styles.addButton, !trimmed && styles.addButtonDisabled]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !trimmed }}
+          >
+            <Text style={styles.addButtonText}>Add</Text>
+          </Pressable>
+        </View>
 
-      <FlatList
-        data={stops}
-        keyExtractor={(stop) => stop.id}
-        renderItem={({ item }) => (
-          <StopCard stop={item} onToggleSaved={toggleSaved} />
-        )}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        style={styles.listView}
-      />
-    </SafeAreaView>
+        <FlatList
+          data={stops}
+          keyExtractor={(stop) => stop.id}
+          renderItem={({ item }) => (
+            <StopCard stop={item} onToggleSaved={toggleSaved} />
+          )}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          style={styles.listView}
+        />
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
