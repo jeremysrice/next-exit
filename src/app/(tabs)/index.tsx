@@ -106,20 +106,26 @@ export default function NearbyScreen() {
   // Stays false until the saved stops have been read, so the seed stops
   // never overwrite saved data before it loads.
   const hasLoaded = useRef(false);
+  // Message for the error banner; null hides it.
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   // On mount: load saved stops, if any.
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((json) => {
+    async function load() {
+      try {
+        const json = await AsyncStorage.getItem(STORAGE_KEY);
         if (cancelled || json === null) return;
         const saved: unknown = JSON.parse(json);
         if (Array.isArray(saved)) setStops(saved as Stop[]);
-      })
-      .catch((error) => console.warn("Couldn't load saved stops", error))
-      .finally(() => {
+      } catch (error) {
+        console.warn("Couldn't load saved stops", error);
+        if (!cancelled) setStorageError("Couldn't load your saved stops.");
+      } finally {
         hasLoaded.current = true;
-      });
+      }
+    }
+    load();
     return () => {
       cancelled = true;
     };
@@ -128,9 +134,15 @@ export default function NearbyScreen() {
   // Whenever stops change: save them.
   useEffect(() => {
     if (!hasLoaded.current) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stops)).catch((error) =>
-      console.warn("Couldn't save stops", error),
-    );
+    async function save() {
+      try {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stops));
+      } catch (error) {
+        console.warn("Couldn't save stops", error);
+        setStorageError("Couldn't save your changes.");
+      }
+    }
+    save();
   }, [stops]);
 
   const trimmed = newStop.trim();
@@ -158,6 +170,20 @@ export default function NearbyScreen() {
       style={{ flex: 1 }}
     >
       <SafeAreaView style={styles.container}>
+        {storageError && (
+          <View style={styles.errorBanner} accessibilityRole="alert">
+            <Text style={styles.errorText}>{storageError}</Text>
+            <Pressable
+              onPress={() => setStorageError(null)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss error"
+            >
+              <Ionicons name="close" size={20} color="#121212" />
+            </Pressable>
+          </View>
+        )}
+
         <View style={styles.form}>
           <TextInput
             style={styles.input}
@@ -204,12 +230,29 @@ export default function NearbyScreen() {
 }
 
 const AMBER = "#FCBA28";
+const DANGER = "#FF6B6B";
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#121212",
     paddingHorizontal: 20,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: DANGER,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    marginTop: 16,
+  },
+  errorText: {
+    flex: 1,
+    color: "#121212",
+    fontSize: 14,
+    fontWeight: "600",
   },
   form: {
     flexDirection: "row",
