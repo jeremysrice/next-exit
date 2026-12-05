@@ -17,19 +17,7 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
-type Stop = {
-  id: string;
-  name: string;
-  saved: boolean;
-};
-
-const SEED_STOPS: Stop[] = [
-  { id: "1", name: "Exit 42 – Rest Area", saved: false },
-  { id: "2", name: "Exit 57 – Cracker Barrel", saved: false },
-  { id: "3", name: "Exit 63 – Buc-ee's", saved: false },
-];
-
-const STORAGE_KEY = "stops";
+import { SEED_STOPS, STORAGE_KEY, type Stop } from "@/data/stops";
 
 const SWIPE_THRESHOLD = 120;
 
