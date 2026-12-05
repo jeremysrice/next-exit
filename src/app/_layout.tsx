@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { scheduleDailyReminder } from "@/notifications/dailyReminder";
+
 export default function RootLayout() {
   // On mount: set how notifications show while the app is open, then ask
   // for permission. Notifications don't exist in the browser, so skip web.
@@ -34,6 +36,7 @@ export default function RootLayout() {
         console.log("Notification permission result", result);
         if (result.granted) {
           console.log("Notifications allowed.");
+          await scheduleDailyReminder();
         } else {
           console.log(
             "Notifications not allowed. Stop alerts won't appear; " +
