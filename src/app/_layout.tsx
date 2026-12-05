@@ -1,3 +1,4 @@
+import { AndroidImportance } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
 import { useEffect } from "react";
@@ -21,6 +22,14 @@ export default function RootLayout() {
 
     async function requestPermission() {
       try {
+        // Android 13+ won't show the permission prompt until at least one
+        // channel exists. HIGH importance lets notifications pop up as banners.
+        if (Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("default", {
+            name: "Stop alerts",
+            importance: AndroidImportance.HIGH,
+          });
+        }
         const result = await Notifications.requestPermissionsAsync();
         console.log("Notification permission result", result);
         if (result.granted) {
