@@ -7,7 +7,14 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 type Stop = {
   id: string;
@@ -20,6 +27,57 @@ const SEED_STOPS: Stop[] = [
   { id: "2", name: "Exit 57 – Cracker Barrel", saved: false },
   { id: "3", name: "Exit 63 – Buc-ee's", saved: false },
 ];
+
+const SWIPE_THRESHOLD = 120;
+
+function StopCard({
+  stop,
+  onToggleSaved,
+}: {
+  stop: Stop;
+  onToggleSaved: (id: string) => void;
+}) {
+  const translateX = useSharedValue(0);
+
+  const pan = usePanGesture({
+    // Start only on a rightward drag; a vertical drag fails it so the list can scroll.
+    activeOffsetX: 10,
+    failOffsetY: [-10, 10],
+    onUpdate: (e) => {
+      "worklet";
+      translateX.value = Math.max(0, e.translationX);
+    },
+    onDeactivate: (e) => {
+      "worklet";
+      if (e.translationX > SWIPE_THRESHOLD) {
+        scheduleOnRN(onToggleSaved, stop.id);
+      }
+      translateX.value = withSpring(0);
+    },
+  });
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        style={[styles.card, stop.saved && styles.cardSaved, animatedStyle]}
+        accessible
+        accessibilityLabel={`${stop.name}${stop.saved ? ", saved" : ""}`}
+        accessibilityHint="Swipe right to save or unsave"
+        accessibilityActions={[{ name: "activate", label: "Toggle saved" }]}
+        onAccessibilityAction={() => onToggleSaved(stop.id)}
+      >
+        <Text style={[styles.cardText, stop.saved && styles.cardTextSaved]}>
+          {stop.name}
+        </Text>
+        {stop.saved && <Text style={styles.savedLabel}>Saved</Text>}
+      </Animated.View>
+    </GestureDetector>
+  );
+}
 
 export default function NearbyScreen() {
   const [stops, setStops] = useState<Stop[]>(SEED_STOPS);
@@ -34,6 +92,14 @@ export default function NearbyScreen() {
       { id: Date.now().toString(), name: trimmed, saved: false },
     ]);
     setNewStop("");
+  }
+
+  function toggleSaved(id: string) {
+    setStops((current) =>
+      current.map((stop) =>
+        stop.id === id ? { ...stop, saved: !stop.saved } : stop,
+      ),
+    );
   }
 
   return (
@@ -64,9 +130,7 @@ export default function NearbyScreen() {
         data={stops}
         keyExtractor={(stop) => stop.id}
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.cardText}>{item.name}</Text>
-          </View>
+          <StopCard stop={item} onToggleSaved={toggleSaved} />
         )}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -127,8 +191,20 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 16,
   },
+  cardSaved: {
+    backgroundColor: AMBER,
+  },
   cardText: {
     fontSize: 16,
     color: "#FFFFFF",
+  },
+  cardTextSaved: {
+    color: "#121212",
+    fontWeight: "600",
+  },
+  savedLabel: {
+    fontSize: 13,
+    color: "#121212",
+    marginTop: 2,
   },
 });
