@@ -81,8 +81,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#121212",
   },
   heading: {
-    fontSize: 28,
-    fontWeight: "800",
+    // About 1.5x the 16pt body text: clearly a heading, but not a banner.
+    fontSize: 24,
+    fontWeight: "700",
     color: "#FFFFFF",
     marginTop: 16,
     marginBottom: 8,

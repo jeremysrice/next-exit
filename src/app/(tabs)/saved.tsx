@@ -31,8 +31,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   heading: {
-    fontSize: 28,
-    fontWeight: "800",
+    // About 1.5x the 16pt body text: clearly a heading, but not a banner.
+    fontSize: 24,
+    fontWeight: "700",
     color: "#FFFFFF",
     marginTop: 16,
     marginBottom: 20,
@@ -41,10 +42,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   row: {
+    justifyContent: "center",
     backgroundColor: "#1E1E1E",
     borderRadius: 12,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 16,
+    // At least 48 tall (Android's touch minimum; above iOS's 44).
+    minHeight: 48,
   },
   rowText: {
     fontSize: 16,

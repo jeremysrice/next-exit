@@ -326,8 +326,11 @@ const styles = StyleSheet.create({
   },
   // The padding lives on the link so the whole card is tappable.
   cardLink: {
+    justifyContent: "center",
     paddingVertical: 16,
     paddingHorizontal: 16,
+    // At least 48 tall (Android's touch minimum; above iOS's 44).
+    minHeight: 48,
   },
   cardSaved: {
     backgroundColor: AMBER,
