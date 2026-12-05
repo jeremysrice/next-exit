@@ -76,6 +76,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#121212",
     paddingHorizontal: 20,
+    // Full width on phones; capped and centered on tablets and wide browsers.
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
   },
   header: {
     backgroundColor: "#121212",
