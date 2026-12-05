@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
@@ -8,7 +9,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import {
+  GestureDetector,
+  // Gesture Handler's Pressable is cancelled when the parent pan takes over,
+  // so a swipe never counts as a tap. (React Native's Pressable is still used
+  // for the Add button.)
+  Pressable as GesturePressable,
+  usePanGesture,
+} from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -57,14 +65,33 @@ function StopCard({
         style={[styles.card, stop.saved && styles.cardSaved, animatedStyle]}
         accessible
         accessibilityLabel={`${stop.name}${stop.saved ? ", saved" : ""}`}
-        accessibilityHint="Swipe right to save or unsave"
-        accessibilityActions={[{ name: "activate", label: "Toggle saved" }]}
-        onAccessibilityAction={() => onToggleSaved(stop.id)}
+        accessibilityRole="link"
+        accessibilityHint="Opens stop details. Swipe right to save or unsave"
+        accessibilityActions={[
+          { name: "activate", label: "Open details" },
+          { name: "toggleSaved", label: "Toggle saved" },
+        ]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === "toggleSaved") {
+            onToggleSaved(stop.id);
+          } else {
+            router.push({ pathname: "/stop/[id]", params: { id: stop.id } });
+          }
+        }}
       >
-        <Text style={[styles.cardText, stop.saved && styles.cardTextSaved]}>
-          {stop.name}
-        </Text>
-        {stop.saved && <Text style={styles.savedLabel}>Saved</Text>}
+        {/* Not a <Link>: on web, Link renders an <a href>, which the browser
+            drags as a link and which fires a click even after a swipe. */}
+        <GesturePressable
+          style={styles.cardLink}
+          onPress={() =>
+            router.push({ pathname: "/stop/[id]", params: { id: stop.id } })
+          }
+        >
+          <Text style={[styles.cardText, stop.saved && styles.cardTextSaved]}>
+            {stop.name}
+          </Text>
+          {stop.saved && <Text style={styles.savedLabel}>Saved</Text>}
+        </GesturePressable>
       </Animated.View>
     </GestureDetector>
   );
@@ -208,6 +235,9 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: "#1E1E1E",
     borderRadius: 12,
+  },
+  // The padding lives on the link so the whole card is tappable.
+  cardLink: {
     paddingVertical: 16,
     paddingHorizontal: 16,
   },
