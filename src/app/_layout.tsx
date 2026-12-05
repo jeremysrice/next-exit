@@ -1,7 +1,44 @@
+import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export default function RootLayout() {
+  // On mount: set how notifications show while the app is open, then ask
+  // for permission. Notifications don't exist in the browser, so skip web.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+
+    async function requestPermission() {
+      try {
+        const result = await Notifications.requestPermissionsAsync();
+        console.log("Notification permission result", result);
+        if (result.granted) {
+          console.log("Notifications allowed.");
+        } else {
+          console.log(
+            "Notifications not allowed. Stop alerts won't appear; " +
+              "you can turn them on later in the device's Settings app.",
+          );
+        }
+      } catch (error) {
+        // Never crash the app over notifications.
+        console.warn("Couldn't request notification permission", error);
+      }
+    }
+    requestPermission();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Stack>
