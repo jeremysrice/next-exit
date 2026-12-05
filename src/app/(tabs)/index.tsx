@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -185,6 +186,14 @@ export default function NearbyScreen() {
           renderItem={({ item }) => (
             <StopCard stop={item} onToggleSaved={toggleSaved} />
           )}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Ionicons name="car-outline" size={48} color="#8A8A8A" />
+              <Text style={styles.emptyText}>
+                No stops yet. Add one above to get started.
+              </Text>
+            </View>
+          }
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           style={styles.listView}
@@ -236,8 +245,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   list: {
+    // Lets the content fill the list's height, so the empty state can center in it.
+    flexGrow: 1,
     gap: 12,
     paddingBottom: 20,
+  },
+  empty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: "#8A8A8A",
+    textAlign: "center",
   },
   card: {
     backgroundColor: "#1E1E1E",
