@@ -44,6 +44,8 @@ export default function StopDetailScreen() {
           title,
           headerStyle: styles.header,
           headerTintColor: "#FFFFFF",
+          // Fills the whole screen behind the 600-wide column.
+          contentStyle: styles.screen,
         }}
       />
 
@@ -82,6 +84,9 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   header: {
+    backgroundColor: "#121212",
+  },
+  screen: {
     backgroundColor: "#121212",
   },
   heading: {
