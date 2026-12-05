@@ -2,19 +2,28 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+type StopType = "restroom" | "food";
+
 type Stop = {
   id: string;
   title: string;
+  type: StopType;
   saved: boolean;
 };
 
+// The one place that maps a stop type to its color and label.
+const STOP_TYPES: Record<StopType, { color: string; label: string }> = {
+  restroom: { color: "#E5484D", label: "Restroom" },
+  food: { color: "#FCBA28", label: "Food" },
+};
+
 const INITIAL_STOPS: Stop[] = [
-  { id: "1", title: "Exit 42 – Sheetz", saved: false },
-  { id: "2", title: "Exit 57 – Cracker Barrel", saved: false },
-  { id: "3", title: "Exit 63 – Buc-ee's", saved: false },
+  { id: "1", title: "Exit 42 – Rest Area", type: "restroom", saved: false },
+  { id: "2", title: "Exit 57 – Cracker Barrel", type: "food", saved: false },
+  { id: "3", title: "Exit 63 – Buc-ee's", type: "food", saved: false },
 ];
 
-export default function Index() {
+export default function NearbyScreen() {
   const [stops, setStops] = useState<Stop[]>(INITIAL_STOPS);
 
   function toggleSaved(id: string) {
@@ -33,26 +42,37 @@ export default function Index() {
       </Text>
 
       <View style={styles.list}>
-        {stops.map((stop) => (
-          <View key={stop.id} style={styles.row}>
-            <Text style={styles.stopTitle}>{stop.title}</Text>
-            <Pressable
-              onPress={() => toggleSaved(stop.id)}
-              style={[styles.saveButton, stop.saved && styles.saveButtonActive]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: stop.saved }}
-            >
-              <Text
+        {stops.map((stop) => {
+          const { color, label } = STOP_TYPES[stop.type];
+          return (
+            <View key={stop.id} style={styles.row}>
+              <View style={styles.stopInfo}>
+                <Text style={styles.stopTitle}>{stop.title}</Text>
+                <Text style={styles.stopType}>{label}</Text>
+              </View>
+              <Pressable
+                onPress={() => toggleSaved(stop.id)}
                 style={[
-                  styles.saveButtonText,
-                  stop.saved && styles.saveButtonTextActive,
+                  styles.saveButton,
+                  { borderColor: color },
+                  stop.saved && { backgroundColor: color },
                 ]}
+                accessibilityRole="button"
+                accessibilityLabel={`${stop.saved ? "Saved" : "Save"} ${stop.title}`}
+                accessibilityState={{ selected: stop.saved }}
               >
-                {stop.saved ? "Saved" : "Save"}
-              </Text>
-            </Pressable>
-          </View>
-        ))}
+                <Text
+                  style={[
+                    styles.saveButtonText,
+                    stop.saved ? styles.saveButtonTextActive : { color },
+                  ]}
+                >
+                  {stop.saved ? "Saved" : "Save"}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
 
         <Pressable style={styles.addButton} accessibilityRole="button">
           <Text style={styles.addButtonText}>Add stop</Text>
@@ -61,8 +81,6 @@ export default function Index() {
     </SafeAreaView>
   );
 }
-
-const AMBER = "#FCBA28";
 
 const styles = StyleSheet.create({
   container: {
@@ -95,23 +113,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 12,
   },
-  stopTitle: {
+  stopInfo: {
     flex: 1,
+  },
+  stopTitle: {
     fontSize: 16,
     color: "#FFFFFF",
   },
+  stopType: {
+    fontSize: 13,
+    color: "#B3B3B3",
+    marginTop: 2,
+  },
   saveButton: {
     borderWidth: 1,
-    borderColor: AMBER,
     borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 14,
   },
-  saveButtonActive: {
-    backgroundColor: AMBER,
-  },
   saveButtonText: {
-    color: AMBER,
     fontWeight: "600",
   },
   saveButtonTextActive: {
