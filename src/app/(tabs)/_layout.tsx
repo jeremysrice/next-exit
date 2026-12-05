@@ -5,6 +5,10 @@ import { StyleSheet } from "react-native";
 const AMBER = "#FCBA28";
 const MUTED = "#8A8A8A";
 
+// tabBarIcon types `color` as React Native's ColorValue (which allows null and
+// numbers), but Ionicons' color prop rejects both. The tints above are hex strings,
+// so `color` is always a string here and the `as string` casts below are safe.
+
 export default function TabLayout() {
   return (
     <Tabs
@@ -22,7 +26,7 @@ export default function TabLayout() {
         options={{
           title: "Nearby",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="location" color={color} size={size} />
+            <Ionicons name="location" color={color as string} size={size} />
           ),
         }}
       />
@@ -31,7 +35,7 @@ export default function TabLayout() {
         options={{
           title: "Saved",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="star" color={color} size={size} />
+            <Ionicons name="star" color={color as string} size={size} />
           ),
         }}
       />
@@ -40,7 +44,7 @@ export default function TabLayout() {
         options={{
           title: "Settings",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings" color={color} size={size} />
+            <Ionicons name="settings" color={color as string} size={size} />
           ),
         }}
       />
