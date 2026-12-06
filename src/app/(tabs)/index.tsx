@@ -45,6 +45,26 @@ type NearbyState =
   | { status: "error"; message: string }
   | { status: "ready"; places: Place[] };
 
+// Demo control so a reviewer can see each state without a real network failure.
+type PreviewMode = "live" | "loading" | "error" | "empty";
+
+const PREVIEW_OPTIONS: { mode: PreviewMode; label: string }[] = [
+  { mode: "live", label: "Live" },
+  { mode: "loading", label: "Loading" },
+  { mode: "error", label: "Error" },
+  { mode: "empty", label: "Empty" },
+];
+
+// The states the forced modes show. None of them touch the network.
+const PREVIEW_STATES: Record<Exclude<PreviewMode, "live">, NearbyState> = {
+  loading: { status: "loading" },
+  error: {
+    status: "error",
+    message: "(Preview only: no request was made.)",
+  },
+  empty: { status: "ready", places: [] },
+};
+
 /** Fetches nearby places and turns the outcome into a section state. Never throws. */
 async function loadNearbyState(): Promise<NearbyState> {
   try {
@@ -61,9 +81,13 @@ async function loadNearbyState(): Promise<NearbyState> {
 function NextExitStops({
   state,
   onRetry,
+  preview,
+  onPreviewChange,
 }: {
   state: NearbyState;
   onRetry: () => void;
+  preview: PreviewMode;
+  onPreviewChange: (mode: PreviewMode) => void;
 }) {
   return (
     <View style={styles.nearby}>
@@ -87,6 +111,39 @@ function NextExitStops({
             <Text style={styles.refreshButtonText}>Refresh</Text>
           </Pressable>
         )}
+      </View>
+
+      <View
+        style={styles.previewRow}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Preview state"
+      >
+        <Text style={styles.previewLabel}>Preview state:</Text>
+        {PREVIEW_OPTIONS.map(({ mode, label }) => {
+          const selected = preview === mode;
+          return (
+            <Pressable
+              key={mode}
+              onPress={() => onPreviewChange(mode)}
+              style={[
+                styles.previewButton,
+                selected && styles.previewButtonSelected,
+              ]}
+              hitSlop={6}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+            >
+              <Text
+                style={[
+                  styles.previewButtonText,
+                  selected && styles.previewButtonTextSelected,
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {state.status === "loading" && (
@@ -231,6 +288,9 @@ export default function NearbyScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   // Counts requests, so a slow older response can't overwrite a newer one.
   const nearbyRequest = useRef(0);
+  // Demo control: "live" shows the real fetch; the others force a state.
+  const [preview, setPreview] = useState<PreviewMode>("live");
+  const shownNearby = preview === "live" ? nearby : PREVIEW_STATES[preview];
 
   // On mount: load nearby stops (the state already starts as "loading").
   useEffect(() => {
@@ -255,6 +315,15 @@ export default function NearbyScreen() {
       setNearby(next);
       setIsRefreshing(false);
     }
+  }
+
+  // Retry (and web Refresh) in a forced preview state just returns to Live.
+  function retryNearby() {
+    if (preview !== "live") {
+      setPreview("live");
+      return;
+    }
+    reloadNearby("retry");
   }
 
   // On mount: load saved stops, if any.
@@ -371,8 +440,10 @@ export default function NearbyScreen() {
           )}
           ListHeaderComponent={
             <NextExitStops
-              state={nearby}
-              onRetry={() => reloadNearby("retry")}
+              state={shownNearby}
+              onRetry={retryNearby}
+              preview={preview}
+              onPreviewChange={setPreview}
             />
           }
           refreshControl={
@@ -550,6 +621,37 @@ const styles = StyleSheet.create({
     color: AMBER,
     fontSize: 14,
     fontWeight: "600",
+  },
+  previewRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  previewLabel: {
+    fontSize: 12,
+    color: "#8A8A8A",
+  },
+  previewButton: {
+    borderWidth: 1,
+    borderColor: "#3A3A3A",
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    minHeight: 28,
+    justifyContent: "center",
+  },
+  previewButtonSelected: {
+    backgroundColor: AMBER,
+    borderColor: AMBER,
+  },
+  previewButtonText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#C8C8C8",
+  },
+  previewButtonTextSelected: {
+    color: "#121212",
   },
   nearbyStatus: {
     alignItems: "center",
