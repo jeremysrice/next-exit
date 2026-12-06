@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -29,9 +30,122 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
+import {
+  fetchNearbyPlaces,
+  KIND_LABELS,
+  NEXT_EXIT,
+  type Place,
+} from "@/api/nearbyPlaces";
 import { SEED_STOPS, STORAGE_KEY, type Stop } from "@/data/stops";
 
 const SWIPE_THRESHOLD = 120;
+
+type NearbyState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; places: Place[] };
+
+/** Fetches nearby places and turns the outcome into a section state. Never throws. */
+async function loadNearbyState(): Promise<NearbyState> {
+  try {
+    return { status: "ready", places: await fetchNearbyPlaces() };
+  } catch (error) {
+    console.warn("Couldn't load nearby stops", error);
+    return {
+      status: "error",
+      message: error instanceof Error ? error.message : "Please try again.",
+    };
+  }
+}
+
+function NextExitStops({
+  state,
+  onRetry,
+}: {
+  state: NearbyState;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={styles.nearby}>
+      <View style={styles.nearbyHeader}>
+        <View style={styles.nearbyTitleBlock}>
+          <Text style={styles.nearbyTitle} accessibilityRole="header">
+            Stops near the next exit
+          </Text>
+          <Text style={styles.nearbySubtitle}>{NEXT_EXIT.label}</Text>
+        </View>
+        {/* Pull-to-refresh doesn't work in desktop browsers
+            (react-native-web's RefreshControl does nothing), so web gets a button. */}
+        {Platform.OS === "web" && state.status !== "loading" && (
+          <Pressable
+            onPress={onRetry}
+            style={styles.refreshButton}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh stops near the next exit"
+          >
+            <Ionicons name="refresh" size={16} color={AMBER} />
+            <Text style={styles.refreshButtonText}>Refresh</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {state.status === "loading" && (
+        <View style={styles.nearbyStatus}>
+          <ActivityIndicator
+            color={AMBER}
+            accessibilityLabel="Loading nearby stops"
+          />
+        </View>
+      )}
+
+      {state.status === "error" && (
+        <View style={styles.nearbyStatus} accessibilityRole="alert">
+          <Text style={styles.nearbyMessage}>
+            Couldn&apos;t load nearby stops. {state.message}
+          </Text>
+          <Pressable
+            onPress={onRetry}
+            style={styles.retryButton}
+            accessibilityRole="button"
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {state.status === "ready" && state.places.length === 0 && (
+        <View style={styles.nearbyStatus}>
+          <Text style={styles.nearbyMessage}>
+            No stops found near this exit.
+          </Text>
+        </View>
+      )}
+
+      {state.status === "ready" && state.places.length > 0 && (
+        <View style={styles.placeList}>
+          {state.places.map((place) => (
+            <View
+              key={place.id}
+              style={styles.placeRow}
+              accessible
+              accessibilityLabel={`${place.name}, ${KIND_LABELS[place.kind]}`}
+            >
+              <Text style={styles.placeName} numberOfLines={1}>
+                {place.name}
+              </Text>
+              <Text style={styles.placeKind}>{KIND_LABELS[place.kind]}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {Platform.OS !== "web" && (
+        <Text style={styles.nearbyHint}>Pull down to refresh</Text>
+      )}
+      <Text style={styles.attribution}>Data © OpenStreetMap contributors</Text>
+    </View>
+  );
+}
 
 function StopCard({
   stop,
@@ -111,6 +225,37 @@ export default function NearbyScreen() {
   const [storageError, setStorageError] = useState<string | null>(null);
   // True until the saved stops have been read (or the read has failed).
   const [isLoading, setIsLoading] = useState(true);
+
+  // "Stops near the next exit" section.
+  const [nearby, setNearby] = useState<NearbyState>({ status: "loading" });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  // Counts requests, so a slow older response can't overwrite a newer one.
+  const nearbyRequest = useRef(0);
+
+  // On mount: load nearby stops (the state already starts as "loading").
+  useEffect(() => {
+    let cancelled = false;
+    const request = ++nearbyRequest.current;
+    loadNearbyState().then((next) => {
+      if (!cancelled && request === nearbyRequest.current) setNearby(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // "retry" swaps the section for the loading state; "pull" keeps it visible
+  // behind the pull-to-refresh spinner.
+  async function reloadNearby(mode: "retry" | "pull") {
+    const request = ++nearbyRequest.current;
+    if (mode === "retry") setNearby({ status: "loading" });
+    if (mode === "pull") setIsRefreshing(true);
+    const next = await loadNearbyState();
+    if (request === nearbyRequest.current) {
+      setNearby(next);
+      setIsRefreshing(false);
+    }
+  }
 
   // On mount: load saved stops, if any.
   useEffect(() => {
@@ -224,6 +369,20 @@ export default function NearbyScreen() {
           renderItem={({ item }) => (
             <StopCard stop={item} onToggleSaved={toggleSaved} />
           )}
+          ListHeaderComponent={
+            <NextExitStops
+              state={nearby}
+              onRetry={() => reloadNearby("retry")}
+            />
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => reloadNearby("pull")}
+              tintColor={AMBER}
+              colors={[AMBER]}
+            />
+          }
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="car-outline" size={48} color="#8A8A8A" />
@@ -351,5 +510,97 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#121212",
     marginTop: 2,
+  },
+  nearby: {
+    backgroundColor: "#1E1E1E",
+    borderRadius: 12,
+    padding: 16,
+    gap: 12,
+  },
+  nearbyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  nearbyTitleBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  nearbyTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  nearbySubtitle: {
+    fontSize: 13,
+    color: "#8A8A8A",
+  },
+  refreshButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: AMBER,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    minHeight: 44,
+  },
+  refreshButtonText: {
+    color: AMBER,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  nearbyStatus: {
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+  },
+  nearbyMessage: {
+    fontSize: 15,
+    color: "#C8C8C8",
+    textAlign: "center",
+  },
+  retryButton: {
+    backgroundColor: AMBER,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  retryButtonText: {
+    color: "#121212",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  placeList: {
+    gap: 8,
+  },
+  placeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 6,
+  },
+  placeName: {
+    flex: 1,
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
+  placeKind: {
+    fontSize: 13,
+    color: AMBER,
+    fontWeight: "600",
+  },
+  nearbyHint: {
+    fontSize: 12,
+    color: "#8A8A8A",
+    textAlign: "center",
+  },
+  attribution: {
+    fontSize: 11,
+    color: "#6A6A6A",
+    textAlign: "center",
   },
 });
