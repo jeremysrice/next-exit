@@ -65,6 +65,15 @@ const PREVIEW_STATES: Record<Exclude<PreviewMode, "live">, NearbyState> = {
   empty: { status: "ready", places: [] },
 };
 
+// Demo control for the saved stops list. "empty" only changes what the list
+// shows; the stops themselves (and AsyncStorage) are left alone.
+type StopsPreviewMode = "live" | "empty";
+
+const STOPS_PREVIEW_OPTIONS: { mode: StopsPreviewMode; label: string }[] = [
+  { mode: "live", label: "Live" },
+  { mode: "empty", label: "Empty" },
+];
+
 /** Fetches nearby places and turns the outcome into a section state. Never throws. */
 async function loadNearbyState(): Promise<NearbyState> {
   try {
@@ -204,6 +213,49 @@ function NextExitStops({
   );
 }
 
+function StopsPreviewRow({
+  preview,
+  onPreviewChange,
+}: {
+  preview: StopsPreviewMode;
+  onPreviewChange: (mode: StopsPreviewMode) => void;
+}) {
+  return (
+    <View
+      style={styles.previewRow}
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Saved stops preview"
+    >
+      <Text style={styles.previewLabel}>Saved stops preview:</Text>
+      {STOPS_PREVIEW_OPTIONS.map(({ mode, label }) => {
+        const selected = preview === mode;
+        return (
+          <Pressable
+            key={mode}
+            onPress={() => onPreviewChange(mode)}
+            style={[
+              styles.previewButton,
+              selected && styles.previewButtonSelected,
+            ]}
+            hitSlop={6}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+          >
+            <Text
+              style={[
+                styles.previewButtonText,
+                selected && styles.previewButtonTextSelected,
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function StopCard({
   stop,
   onToggleSaved,
@@ -291,6 +343,10 @@ export default function NearbyScreen() {
   // Demo control: "live" shows the real fetch; the others force a state.
   const [preview, setPreview] = useState<PreviewMode>("live");
   const shownNearby = preview === "live" ? nearby : PREVIEW_STATES[preview];
+  // Demo control for the saved stops list. Only the displayed data changes,
+  // so the save effect below never runs because of it.
+  const [stopsPreview, setStopsPreview] = useState<StopsPreviewMode>("live");
+  const shownStops = stopsPreview === "live" ? stops : [];
 
   // On mount: load nearby stops (the state already starts as "loading").
   useEffect(() => {
@@ -372,6 +428,8 @@ export default function NearbyScreen() {
       { id: Date.now().toString(), name: trimmed, saved: false },
     ]);
     setNewStop("");
+    // So the new stop shows right away, even if Empty was being previewed.
+    setStopsPreview("live");
   }
 
   function toggleSaved(id: string) {
@@ -433,18 +491,24 @@ export default function NearbyScreen() {
         </View>
 
         <FlatList
-          data={stops}
+          data={shownStops}
           keyExtractor={(stop) => stop.id}
           renderItem={({ item }) => (
             <StopCard stop={item} onToggleSaved={toggleSaved} />
           )}
           ListHeaderComponent={
-            <NextExitStops
-              state={shownNearby}
-              onRetry={retryNearby}
-              preview={preview}
-              onPreviewChange={setPreview}
-            />
+            <View style={styles.listHeader}>
+              <NextExitStops
+                state={shownNearby}
+                onRetry={retryNearby}
+                preview={preview}
+                onPreviewChange={setPreview}
+              />
+              <StopsPreviewRow
+                preview={stopsPreview}
+                onPreviewChange={setStopsPreview}
+              />
+            </View>
           }
           refreshControl={
             <RefreshControl
@@ -542,6 +606,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: 12,
     paddingBottom: 20,
+  },
+  listHeader: {
+    gap: 12,
   },
   empty: {
     flex: 1,
